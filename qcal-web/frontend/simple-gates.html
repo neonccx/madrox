@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CZ 校准结果</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui;background:#10151d;color:#dfe9f2;margin:28px;line-height:1.6}h1{font-size:24px}h2{font-size:20px}p{color:#9eafbf}a{color:#8dd5ff}button,select{font:inherit;background:#20394b;color:#b9e5ff;border:1px solid #48647b;padding:8px 12px;cursor:pointer;border-radius:5px;max-width:100%}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.controls label{display:flex;gap:8px;align-items:center;max-width:100%}.controls select{min-width:100px}#round{max-width:350px}#experiment{max-width:500px}#plot{max-width:100%;background:#fff;display:block;margin-top:18px}#plot[hidden]{display:none}#metrics{color:#b9e5ff}#detail{white-space:pre-wrap;overflow-wrap:anywhere}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:9px;border-bottom:1px solid #293544}th{color:#89b8ce}details{margin-top:28px}summary{cursor:pointer;color:#89b8ce}.failed,.needs_review,.blocked{color:#ffb268}.running{color:#6fe0b2}pre{white-space:pre-wrap;overflow-wrap:anywhere}#error{color:#ffb268}#note{font-size:13px}@media(max-width:600px){body{margin:18px}.controls label{width:100%;display:grid;grid-template-columns:52px minmax(0,1fr)}#round,#experiment{width:100%;max-width:100%}td{min-width:90px}}
+</style></head><body>
+<p><a href="/">← 单比特校准</a> · <a id="advanced" href="/gates?view=advanced">高级详情</a></p>
+<h1>CZ · 校准结果</h1><p id="summary" aria-live="polite">读取本机保存记录…</p>
+<p id="note">每 5 秒刷新 · 可切换历次步骤与实测图 · 失败和待复核记录保留</p><p id="error" role="alert"></p>
+<div class="controls"><label>耦合器 <select id="coupler" aria-label="选择耦合器"></select></label><label>轮次 <select id="round" aria-label="选择校准轮次"></select></label><label>实验 <select id="experiment" aria-label="选择实验步骤"></select></label><button id="latest-iq">最新 iqraw</button><button id="latest">最新实验</button></div>
+<h2 id="selected"></h2><div id="metrics"></div><p id="detail"></p><a id="plot-link" target="_blank" rel="noopener"><img id="plot" hidden alt="所选 CZ 实验的真实测量结果图"></a>
+<details><summary>查看本批次记录</summary><div class="table-wrap"><table><thead><tr><th>耦合器</th><th>轮次</th><th>状态</th><th>当前阶段</th><th>保存点</th><th>结果</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+<details><summary>查看参数、分析和重测说明</summary><p id="repeat-note"></p><pre id="analysis"></pre></details>
+<script src="/simple-gates.js"></script></body></html>

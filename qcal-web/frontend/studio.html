@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Madrox</title>
+  <link rel="icon" type="image/png" href="/madrox-icon.png">
+  <link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/madrox-icon.png" alt="" width="28" height="28">
+      <span>Madrox</span>
+    </div>
+    <div class="connection">
+      <span id="backend" class="status-chip" data-status="loading">检测芯片</span>
+      <span id="model" class="status-chip" data-status="loading">检测模型</span>
+    </div>
+    <nav class="top-actions" aria-label="工作台">
+      <button id="chip-toggle" class="quiet pane-toggle" type="button" aria-expanded="false" aria-controls="chip-panel">芯片</button>
+      <button id="results-toggle" class="quiet pane-toggle" type="button" aria-expanded="false" aria-controls="results-panel">结果</button>
+      <button id="view-toggle" class="quiet" type="button" aria-pressed="false">CLI 模式</button>
+      <a href="/help" class="quiet help-link">帮助 ↗</a>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <button class="panel-scrim" type="button" aria-label="关闭面板" hidden></button>
+    <aside id="chip-panel" class="left" aria-labelledby="chip-panel-heading">
+      <div class="panel-heading">
+        <h2 id="chip-panel-heading">芯片</h2>
+        <button class="quiet drawer-close" type="button" data-close-pane aria-label="关闭芯片面板">×</button>
+      </div>
+      <div class="chip-card">
+        <div class="chip-meta"><strong id="chipname">正在连接…</strong><span id="qubit-count"></span></div>
+        <div class="chip-map"><svg id="chip" viewBox="0 0 300 300" aria-label="芯片比特拓扑"></svg></div>
+        <div class="chip-target"><span>目标比特</span><strong id="selected">未选择</strong></div>
+      </div>
+      <p id="chip-notice" class="chip-notice" hidden></p>
+
+      <section class="shortcuts-section" aria-labelledby="shortcuts-heading">
+        <h3 id="shortcuts-heading">单项实验</h3>
+        <div id="shortcuts" class="shortcuts"></div>
+      </section>
+
+      <details class="session-options">
+        <summary>会话设置</summary>
+        <label class="dataset-option"><input id="dataset" type="checkbox" disabled> 导出训练数据</label>
+        <span class="session-label">本地保存位置</span>
+        <div id="datapath" class="path">—</div>
+      </details>
+    </aside>
+
+    <main class="conversation" aria-labelledby="chat-heading">
+      <div class="chathead">
+        <h1 id="chat-heading">对话</h1>
+        <span id="activity" class="activity" data-status="loading" role="status">正在连接</span>
+      </div>
+      <div id="messages" class="messages" tabindex="0" aria-label="对话记录">
+        <div class="welcome">
+          <img src="/madrox-icon.png" alt="" width="42" height="42">
+          <h2>开始一次校准</h2>
+          <p>选择比特，运行实验，或询问当前结果。</p>
+        </div>
+        <div id="feed" class="feed" role="log" aria-label="消息"></div>
+      </div>
+      <footer class="composer-area">
+        <div class="workspace-actions" aria-label="实验任务">
+          <button class="action-neutral" id="open-calibration" type="button" disabled>全流程校准 <span aria-hidden="true">↗</span></button>
+          <button class="action-neutral" id="open-circuit" type="button" disabled>量子线路 <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="composer">
+          <textarea id="input" rows="2" aria-label="输入消息" placeholder="输入实验指令，或询问当前结果…"></textarea>
+          <div class="composebottom">
+            <label class="effort-control">思考强度
+              <select id="reasoning-effort" aria-label="思考强度" disabled>
+                <option value="default">默认</option>
+                <option value="low">低</option>
+                <option value="medium">中</option>
+                <option value="high">高</option>
+              </select>
+            </label>
+            <div class="send-actions">
+              <button class="stop" id="stop" type="button" disabled>停止</button>
+              <button class="send" id="send" type="button" disabled>发送 <span aria-hidden="true">↑</span></button>
+            </div>
+          </div>
+        </div>
+        <p class="keyboard-hint"><kbd>Enter</kbd> 发送 <span aria-hidden="true">·</span> <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</p>
+      </footer>
+    </main>
+
+    <aside id="results-panel" class="right" aria-labelledby="results-heading">
+      <div class="panel-heading">
+        <h2 id="results-heading">实验结果</h2>
+        <button class="quiet drawer-close" type="button" data-close-pane aria-label="关闭结果面板">×</button>
+      </div>
+      <div class="timeline" id="timeline">
+        <p class="empty">运行实验后，结果会出现在这里。</p>
+      </div>
+    </aside>
+  </div>
+<dialog id="calibration-dialog" aria-labelledby="calibration-title"><form id="calibration-form">
+<div class="dialog-heading"><h2 id="calibration-title">全流程校准</h2><button class="dialog-close" type="button" aria-label="关闭全流程校准" data-close-dialog="calibration-dialog">×</button></div>
+<p class="dialog-context" id="calibration-context"></p>
+<label class="dialog-field" for="calibration-target">校准对象</label><select id="calibration-target" required><option value="">请选择比特</option></select>
+<p class="dialog-note" id="calibration-model"></p><p class="dialog-note">按当前校准路线与 skills 顺序执行，保留失败及重测记录。选择全部比特时依次校准；训练集沿用左侧开关设置。</p>
+<p class="dialog-error" id="calibration-error" role="alert" hidden></p>
+<div class="dialog-footer"><button class="action-neutral" type="button" data-close-dialog="calibration-dialog">取消</button><button class="send" id="start-calibration" type="submit">开始校准</button></div>
+</form></dialog>
+<dialog id="circuit-dialog" aria-labelledby="circuit-title"><form id="circuit-form">
+<div class="dialog-heading"><h2 id="circuit-title">量子门与电路实验</h2><button class="dialog-close" type="button" aria-label="关闭量子门与电路" data-close-dialog="circuit-dialog">×</button></div>
+<p class="dialog-context" id="circuit-context"></p>
+<label class="dialog-field" for="circuit-qubits">比特（多个比特用逗号分隔）</label><input id="circuit-qubits" placeholder="填写芯片图上显示的比特名" required autocomplete="off">
+<div class="dialog-grid"><div><label class="dialog-field" for="circuit-template">线路模板</label><select id="circuit-template"><option value="h">H · 制备 |+⟩</option><option value="x">X · 制备 |1⟩</option><option value="vz">虚拟 Z · H → VZ</option><option value="bell">Bell 态 · H → CX</option><option value="ghz">GHZ 态</option><option value="custom">自定义门序列</option></select></div><div><label class="dialog-field" for="circuit-shots">每个测量基的 shots</label><input id="circuit-shots" type="number" value="1000" min="256" max="1000" step="1" required></div></div>
+<div id="circuit-phase-row" hidden><label class="dialog-field" for="circuit-angle">虚拟 Z 相位角（度）</label><input id="circuit-angle" type="number" value="90" step="any" required></div>
+<label class="dialog-field" for="circuit-basis">测量基</label><select id="circuit-basis"><option value="xyz">X / Y / Z 组合（检查人口与相位，最多 3 比特）</option><option value="z">Z 基（计算基人口）</option></select>
+<label class="dialog-field" for="circuit-gates">门序列（可编辑，旋转角 angle_rad 使用弧度）</label><textarea id="circuit-gates" spellcheck="false" required placeholder='[{"gate":"H","qubits":["q0"]}]'></textarea>
+<div class="small">I · X · Y · Z · H · S · Sdg · T · Tdg · Rx · Ry · Rz · VZ · CZ · CX / CNOT · SWAP</div>
+<details><summary>真机双比特门设置</summary><label class="dialog-field" for="circuit-profile">已验收的 CZ profile 名称</label><input id="circuit-profile" maxlength="160" placeholder="模拟器无需填写" autocomplete="off"><p class="dialog-note">真机 CZ、CX 和 SWAP 需要有效的 CZ 参数及验收记录。<a class="dialog-link" href="http://127.0.0.1:8768/gates" target="_blank" rel="noopener">查看门校准工作台 ↗</a></p></details>
+<p class="dialog-error" id="circuit-error" role="alert" hidden></p>
+<div class="dialog-footer"><button class="action-neutral" type="button" data-close-dialog="circuit-dialog">取消</button><button class="send" id="run-circuit" type="submit">运行电路</button></div>
+</form></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="/studio.js" defer></script>
+  <script src="/studio-actions.js" defer></script>
+  <script src="/studio-console.js" defer></script>
+</body>
+</html>

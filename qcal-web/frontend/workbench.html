@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Madrox · 实验工作台</title>
+  <link rel="icon" type="image/png" href="/madrox-icon.png">
+  <link rel="stylesheet" href="./workbench.css">
+  <script src="./workbench.js" defer></script>
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="./workbench.html" aria-label="Madrox 实验工作台"><img class="brand-mark" src="/madrox-icon.png" alt="" width="32" height="32">Madrox <span class="brand-divider">/</span><span class="brand-page">实验工作台</span></a>
+    <div class="nav-status"><span id="model-status" class="pill">模型 · 等待状态</span><a href="http://127.0.0.1:8768/" target="_blank" rel="noopener noreferrer" class="result-link">结果查看器 ↗</a></div>
+  </header>
+  <nav class="mobile-nav" aria-label="工作区面板">
+    <button type="button" data-panel="chats" aria-pressed="false">对话</button>
+    <button type="button" data-panel="chat" aria-pressed="true">工作区</button>
+    <button type="button" data-panel="tasks" aria-pressed="false">任务与批次</button>
+  </nav>
+  <div id="workspace" class="workspace" data-panel="chat">
+    <aside class="chat-sidebar" aria-labelledby="chats-heading">
+      <div class="sidebar-heading"><div><span class="eyebrow">WORKSPACE</span><h2 id="chats-heading">我的对话</h2></div><span id="chat-count" class="count">0</span></div>
+      <button id="new-chat" class="button new-chat" type="button" disabled><span aria-hidden="true">＋</span> 新建对话</button>
+      <p class="sidebar-caption">继续思考，也保留每一次实验。</p>
+      <div id="chat-list" class="chat-list"><p class="empty">正在读取持久化对话…</p></div>
+      <div class="sidebar-foot"><span class="local-dot" aria-hidden="true"></span><div>独立实验工作台<p>对话与任务由本机服务保存</p></div></div>
+    </aside>
+    <main class="conversation" aria-labelledby="chat-title">
+      <div class="conversation-heading"><div><span class="eyebrow">MADROX ASSISTANT</span><h1 id="chat-title">从一个问题开始</h1><p id="chat-activity">等待本机服务状态</p></div><button id="mode-toggle" class="button mode-toggle" type="button" disabled>切换到维护模式</button></div>
+      <div id="mode-banner" class="mode-banner"><span id="mode-badge" class="mode-badge">实验模式</span><p id="mode-description">实验计划须由你明确确认后才会启动采集。</p></div>
+      <div id="poll-warning" class="notice warning" role="status" hidden></div>
+      <div id="api-error" class="notice error" role="alert" hidden><span id="api-error-text"></span><button id="dismiss-error" type="button" aria-label="关闭错误提示">×</button></div>
+      <div id="messages" class="messages" role="region" aria-label="对话消息" tabindex="0">
+        <section id="welcome" class="welcome">
+          <div class="welcome-symbol" aria-hidden="true">✳</div><span class="eyebrow">让实验有迹可循</span>
+          <h2>你提问题，<br>Madrox 协调下一步。</h2>
+          <p>规划测量、跟进任务，或一起读懂结果。<br>实验在后台进行，对话可以继续。</p>
+          <div class="prompt-grid">
+            <button type="button" class="prompt" data-prompt="single"><span class="prompt-icon">01</span><strong>一次单项测量</strong><span>先确认参数，再开始采集 ↗</span></button>
+            <button type="button" class="prompt" data-prompt="routes"><span class="prompt-icon">04</span><strong>四路并行校准</strong><span>先规划路线与资源占用 ↗</span></button>
+            <button type="button" class="prompt" data-prompt="results"><span class="prompt-icon">↗</span><strong>一起检查结果</strong><span>读取已有数据与失败证据 ↗</span></button>
+            <button type="button" class="prompt" data-prompt="maintenance"><span class="prompt-icon">⌘</span><strong>代码诊断</strong><span>在维护模式的独立副本中排查 ↗</span></button>
+          </div>
+        </section>
+        <div id="message-list"></div>
+        <div id="thinking" class="thinking" role="status" hidden><span class="pulse" aria-hidden="true"></span>助手正在处理 · 消息通过轮询更新</div>
+      </div>
+      <button type="button" id="jump-latest" class="jump-latest" hidden>回到最新消息 ↓</button>
+      <footer class="composer-area">
+        <form id="composer" class="composer">
+          <label class="sr-only" for="message-input">给 Madrox 的消息</label>
+          <textarea id="message-input" rows="2" placeholder="描述你的实验目标，或继续追问当前任务…" maxlength="16000"></textarea>
+          <div class="composer-bottom"><span id="composer-hint">Enter 发送 · Shift + Enter 换行</span><button id="send-message" type="submit" class="button primary" disabled>发送 <span aria-hidden="true">↑</span></button></div>
+        </form>
+        <p class="composer-note">采集须确认 · 外部批次只读 · 任务回执以右侧状态为准</p>
+      </footer>
+    </main>
+    <aside class="task-sidebar" aria-labelledby="tasks-heading">
+      <div class="sidebar-heading"><div><span class="eyebrow">EXECUTION</span><h2 id="tasks-heading">任务与回执</h2></div><span id="task-count" class="count">0</span></div>
+      <p class="sidebar-caption">当前对话的执行状态与证据</p>
+      <div id="task-list" class="task-list"><p class="empty">尚未读取任务。</p></div>
+      <section class="external-section" aria-labelledby="external-heading"><div class="section-heading"><h3 id="external-heading">外部运行批次</h3><span class="readonly">只读</span></div><p id="external-status" class="sidebar-caption">等待状态；不会探测硬件。</p><div id="external-reasons"></div><div id="external-list"></div></section>
+      <details class="capabilities"><summary>服务能力</summary><p id="capabilities">等待服务返回能力信息。</p></details>
+      <div class="sync-status"><span id="sync-status" role="status">等待首次同步</span><button type="button" id="refresh-state" aria-label="立即刷新状态">刷新 ↻</button></div>
+    </aside>
+  </div>
+  <dialog id="mode-dialog" aria-labelledby="mode-dialog-title" aria-describedby="mode-dialog-description">
+    <div class="dialog-icon" aria-hidden="true">⌘</div><h2 id="mode-dialog-title">进入维护模式</h2>
+    <p id="mode-dialog-description">源码修改与离线测试仅在独立副本中进行，不会热更新或自动应用到生产源码。独立副本不等同于操作系统安全沙箱。</p>
+    <p>正在运行的外部批次保持只读；进入维护模式不会停止这些任务。</p>
+    <div class="dialog-actions"><button type="button" id="cancel-mode" class="button">取消</button><button type="button" id="confirm-mode" class="button maintenance-button">确认进入维护模式</button></div>
+  </dialog>
+  <noscript>请启用 JavaScript 以读取本机工作台状态。此页面不会自行启动实验。</noscript>
+</body>
+</html>

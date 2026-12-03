@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "backend": "lqcs",
+  "device_id": "REPLACE_WITH_LAB_DEVICE_ID",
+  "sample_path": ["", "LAB", "DEVICE", "SAMPLE"],
+  "acquisition_enabled": false,
+  "allow_cz_acquisition": false,
+  "allow_prerequisite_acquisition": false,
+  "required_actors": ["Hardware Manager", "DataVault", "LQ Board Server", "Uwave Server"],
+  "enabled_experiments": [],
+  "enabled_qubits": []
+}

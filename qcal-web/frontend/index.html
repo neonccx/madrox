@@ -1,0 +1,77 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>N36C10 校准结果</title>
+<style>body{font:15px system-ui;background:#10151d;color:#dfe9f2;margin:28px}h1{font-size:24px}p{color:#9eafbf}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:9px;border-bottom:1px solid #293544}th{color:#89b8ce}button,select{background:#20394b;color:#b9e5ff;border:1px solid #48647b;padding:8px 12px;cursor:pointer;border-radius:5px}.running{color:#6fe0b2}.needs_review,.blocked{color:#ffb268}#plot{max-width:100%;background:white;display:block;margin-top:18px}#plot[hidden]{display:none}#detail{white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}#metrics{color:#b9e5ff;line-height:1.7}details{margin-top:28px}</style>
+<p><a href="/gates" style="color:#8dd5ff">虚拟 Z / CZ 原生实验与进度 →</a></p><h1>N36C10 · 校准结果</h1><p id="summary">读取本机保存记录…</p><p>页面每5秒汇总刷新；各比特实际保存时间、同次采集比特数见批次记录。</p>
+<p id="speed-current" hidden></p><table id="speed-table" hidden><thead><tr><th>实验</th><th>采集与处理</th><th>原生执行及返回</th><th>模型决策</th></tr></thead><tbody id="speed-rows"></tbody></table>
+<div class="controls"><label>比特 <select id="qubit" aria-label="选择比特"></select></label><label>实验 <select id="experiment" aria-label="选择实验步骤"></select></label><button id="latest-iq">最新 iqraw</button><button id="latest">最新实验</button></div>
+<h2 id="selected"></h2><p id="workflow-status" style="white-space:pre-line;color:#ffb268;line-height:1.7" hidden></p><div id="metrics"></div><p id="detail"></p><img id="plot" hidden alt="所选实验的真实测量结果图">
+<details><summary id="batch-records">查看批次记录</summary><table><thead><tr><th>比特</th><th>批次状态</th><th>最近实验</th><th>采集进度</th><th>进程PID / 线程ID</th><th>同次采集比特数</th><th>最近保存时间</th><th>已保存决策</th><th>读出线路</th><th>结果</th></tr></thead><tbody id="rows"></tbody></table></details>
+<script>
+let data,selected=null,choice=null;const $=id=>document.getElementById(id);
+const pct=x=>typeof x==='number'?(100*x).toFixed(1)+'%':'—';
+const stepLabel=x=>x.startsWith('ext_')?'扩展 '+x.slice(4):'步骤 '+Number(x);
+const stageNames={readout_search:'读出搜索',bias_map:'读出ZPA',drive_search:'驱动能谱',iq_initial:'初始IQ',pi_calibration:'π幅度',pi_half_calibration:'π/2幅度',drive_refinement:'Ramsey校频',readout_refinement:'读出精调',iq_validation:'独立IQ',relaxation:'T1',ramsey_coherence:'T2*',echo_coherence:'Echo T2'};
+function workflowNotice(row,compact=false){
+ const w=row.workflow&&typeof row.workflow==='object'&&!Array.isArray(row.workflow)?row.workflow:{};
+ const ids=key=>[...new Set((Array.isArray(w[key])?w[key]:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))];
+ const label=id=>Object.hasOwn(stageNames,id)?stageNames[id]:id;
+ const unresolved=ids('unresolved_stage_ids'),comparison=ids('comparability_review_stage_ids'),stale=ids('stale_stage_ids');
+ const executed=w.workflow_executed===true||row.status==='workflow_executed';
+ let main=executed?'流程已执行':'';if(unresolved.length)main+=(main?'；':'')+unresolved.map(label).join('、')+'待确认';
+ const notes=[main];if(comparison.length)notes.push(compact?'可比性待复核（'+comparison.length+'项）':'阶段可比性待复核：'+comparison.map(label).join('、'));
+ if(stale.length)notes.push('历史阶段待复查：'+stale.map(label).join('、'));
+ if(executed&&!['unresolved_stage_ids','comparability_review_stage_ids','stale_stage_ids'].some(key=>Array.isArray(w[key])))notes.push('阶段确认信息暂缺');
+ return notes.filter(Boolean).join(compact?'；':'\n');
+}
+function requestNotice(row){const request=row.model_request||{};if(row.status==='stopped'||data.status==='stopped')return '';if(request.state==='failed'||(request.state==='requesting'&&row.phase==='failed'))return '模型请求失败，已暂停';if(request.state==='requesting'){const elapsed=Math.max(0,(Date.now()-Date.parse(request.started_at))/1000);return '等待模型回复 '+elapsed.toFixed(1)+' 秒（请求 '+request.request_attempt+'）'}if(request.state==='retrying_model')return '模型连接中断，正在重试 '+(request.transport_attempt+1)+'/'+request.transport_attempt_limit+'（使用已保存数据）';if(request.state==='waiting_model')return request.automatic_retries_exhausted?'模型连接连续'+request.transport_attempt+'次失败，已暂停；数据已保存':'模型连接失败，已暂停；尚未重试，未重采实验';return ''}
+function rowStatus(row){const base=row.acceptance_status==='human_passed'?'人工确认通过':requestNotice(row)||({acquiring_and_analyzing:'采集与分析中',model_decision:'等待模型决策',starting:'启动中'}[row.phase])||row.status||'—',notice=workflowNotice(row,true);return notice?(base==='workflow_executed'?notice:base+'；'+notice):base;}
+const batchStatus=status=>({stopped:'已停止',stopped_by_user:'已停止',blocked:'已阻塞',running:'运行中',waiting_model:'等待模型恢复',batch_attempted:'本轮流程已结束'}[status]||status);
+function routeLabel(route){return (data.route_labels||{})[route]||route||'—'}
+function throughputSummary(hardware){
+ if(hardware.execution_mode==='independent_native_contexts_v1'){
+  const service=hardware.native_service||{};
+  return ' · SDK在途请求 '+(hardware.active_native_requests??0)+'，峰值 '+(hardware.max_active_native_requests??0)+' · 采集服务执行中的独立任务 '+(service.executing_contexts??'—')+'，峰值 '+(service.peak_executing_contexts??'—');
+ }
+ const counts=hardware.parallel_width_counts||{},frames=Object.values(counts).reduce((a,b)=>a+b,0),targets=Object.entries(counts).reduce((a,[width,n])=>a+Number(width)*n,0);
+ const width=frames?' · 全程平均同时读出宽度 '+(targets/frames).toFixed(2):'';
+ const chunks=hardware.width_counts_unit==='native_sequences'?' · 原生序列已返回/已提交 '+(hardware.returned_sequences??0)+'/'+(hardware.native_sequences??0)+(hardware.native_tasks?' · 每次提交平均 '+(hardware.native_sequences/hardware.native_tasks).toFixed(2)+' 个序列':''):'';
+ const planning=hardware.compatibility_splits!==undefined?' · 频率或采样配置拆组 '+hardware.compatibility_splits+' 次 · 单比特编译拒绝 '+(hardware.local_compile_rejections??0)+' 次':'';
+ return width+chunks+planning+(hardware.execution_mode==='direct_single_qubit_threads_v1'?' · SDK在途请求 '+(hardware.active_native_requests??0)+'，峰值 '+(hardware.max_active_native_requests??0):'');
+}
+function parallelSummary(){const count=data.worker_count??1;if(!data.parallel_hardware||!Object.keys(data.parallel_hardware).length)return ' · '+count+' 个本地 Agent · 当前比特 '+((data.active_qubits||[]).join('、')||'暂无');const hardware=data.parallel_hardware||{},routes=Object.keys(data.routes||{}).map(routeLabel).join('、'),unit=count===data.qubits.length?'每比特 1 个':'每 ADC 1 个',scheduler=hardware.scheduler||{},phase=data.status==='running'&&(({model_request:'等待模型回复',analysis_and_export:'分析与出图',cohort_preflight:'整计划预检',sdk_build:'SDK编译',command_admission:'下发预检',native_return:'等待硬件返回'})[data.speed_profile?.active?.at(-1)?.phase]||({waiting_for_agents:'等待模型或下一计划',preflighting_cohort:'原生命令预检',acquiring:'采集中',starting:'启动中'})[scheduler.phase]),preflight=scheduler.phase==='preflighting_cohort'&&scheduler.preflight_expected_frames?' '+scheduler.preflight_completed_frames+'/'+scheduler.preflight_expected_frames+' 帧':'',waiting=scheduler.waiting_for_qubits?.length?' · 待就绪 '+scheduler.waiting_for_qubits.join('、'):'';return ' · '+count+' 个 Agent（'+unit+'）'+(phase?' · 调度 '+phase+preflight:'')+waiting+(routes?' · 线路 '+routes:'')+(data.status==='running'?' · 当前比特 ':' · 末次活动比特 ')+((data.active_qubits||[]).join('、')||'暂无')+(hardware.execution_mode==='independent_native_contexts_v1'?' · 每任务比特数 ':' · 已观测最大同时读出宽度 ')+(hardware.max_parallel_width??0)+' · 原生采集已返回/已提交 '+(hardware.returned_tasks??0)+'/'+(hardware.native_tasks??0)+' · 已保存成员点 '+(hardware.saved_member_points??0)+throughputSummary(hardware)}
+function renderSpeed(){
+ const profile=data.speed_profile,visible=!!profile;$('speed-current').hidden=$('speed-table').hidden=!visible;if(!visible)return;
+ const phases={experiment:'采集与处理',cohort_preflight:'整计划预检',sdk_build:'SDK编译',command_admission:'下发预检',native_return:'等待硬件返回',chunk:'采集与保存',analysis_and_export:'分析与结果导出',model_decision:'模型决策',model_request:'等待模型回复',plan:'准备计划'};
+ const active=profile.active||[],last=active.at(-1),elapsed=last?Math.max(0,(Date.now()-Date.parse(last.started_at))/1000):0;
+ $('speed-current').textContent='逐步计时 · '+profile.tool+(last?' · '+(phases[last.phase]||last.phase)+' '+elapsed.toFixed(1)+' 秒':' · 等待下一步')+'；右侧两列为总耗时内的细分，不与总耗时相加。';
+ const tools=[...new Set([...(profile.rows||[]).map(row=>row.tool),...active.map(row=>row.tool)])];$('speed-rows').replaceChildren();
+ const seconds=(tool,phase)=>{const row=(profile.rows||[]).find(row=>row.tool===tool&&row.phase===phase),running=active.filter(row=>row.tool===tool&&row.phase===phase).reduce((sum,row)=>sum+Math.max(0,(Date.now()-Date.parse(row.started_at))/1000),0);return row||running?((row?.seconds||0)+running).toFixed(1)+' 秒':'—'};
+ if(profile.experiment_events?.length){
+  const eventRows=profile.experiment_events.map(event=>[stageNames[event.stage_id]||event.tool,event.seconds.toFixed(1)+' 秒','—','直接判断']);
+  const running=active.find(row=>row.phase==='experiment');if(running)eventRows.push([profile.tool+'（进行中）',Math.max(0,(Date.now()-Date.parse(running.started_at))/1000).toFixed(1)+' 秒','—','无需额外模型接口']);
+  for(const cells of eventRows){const tr=document.createElement('tr');for(const text of cells){const td=document.createElement('td');td.textContent=text;tr.append(td)}$('speed-rows').append(tr)}return;
+ }
+ for(const tool of tools){const tr=document.createElement('tr');for(const text of [tool,seconds(tool,'experiment'),seconds(tool,'native_return'),seconds(tool,'model_request')]){const td=document.createElement('td');td.textContent=text;tr.append(td)}$('speed-rows').append(tr)}
+}
+function options(el,rows,value){el.replaceChildren();for(const [v,label]of rows){let o=document.createElement('option');o.value=v;o.textContent=label;el.append(o)}el.value=value||''}
+function show(q,reset=false){selected=q;const row=data.qubits.find(x=>x.qubit===q);if(!row)return;const plots=row.plots||[];
+ if(reset||!plots.some(x=>x.attempt===choice))choice=plots.filter(x=>x.tool==='sq.iqraw').at(-1)?.attempt||plots.at(-1)?.attempt;
+ options($('experiment'),plots.map(x=>[x.attempt,stepLabel(x.attempt)+' · '+x.tool+(x.review_status==='pending_review'?' · 待判断':'')]),choice);$('qubit').value=q;
+ const p=plots.find(x=>x.attempt===choice);$('selected').textContent=q+(p?' · '+p.tool+' · '+stepLabel(p.attempt):'');
+ const scheduler=data.parallel_hardware?.scheduler||{},queued=scheduler.queued_qubits?.includes(q),runtimeNotice=data.status==='running'&&queued&&scheduler.phase==='waiting_for_agents'?'采集计划已准备，正在汇集可共同采集的请求。':data.status==='running'&&queued&&scheduler.phase==='preflighting_cohort'?'正在检查待下发的原生命令。':'';
+ const notice=[workflowNotice(row),requestNotice(row),runtimeNotice].filter(Boolean).join('\n');$('workflow-status').textContent=notice;$('workflow-status').hidden=!notice;
+ const coverage=/^(\d+)\/(\d+)$/.exec(row.progress||'');
+ let stopReason=['stopped','stopped_by_user'].includes(data.status)?'用户已停止本轮校准':row.stop_reason;
+ if(stopReason?.includes('DAC_set_offset')){const board=/KeyError: ['"](DAC_LQ \d+)['"]/.exec(stopReason)?.[1];if(board)stopReason=board+' 板卡连接缺失，全局 offset 设置失败；本次采集未返回 IQ。完整错误已保存在数据目录。'}
+ $('detail').textContent=(row.acceptance_status==='human_passed'?'验收结果：人工确认通过\n流程记录：'+row.status+'\n':'')+(coverage&&Number(coverage[1])<Number(coverage[2])?'最近采集：'+row.progress+'（采集未完成）\n':'')+(stopReason?'停止原因：'+stopReason+'\n':'')+(row.display_source==='manual_retest'?'人工复测（历史会话续接）\n':'')+'数据：'+row.session+(row.batch_session?'\n当前批次会话（保留）：'+row.batch_session:'')+'\n训练：'+row.training;
+ $('metrics').textContent=p?.metrics?'判别率 '+pct(p.metrics.assignment_fidelity)+' · F0 '+pct(p.metrics.f0)+' · F1 '+pct(p.metrics.f1)+' · SNR '+Number(p.metrics.snr).toFixed(2)+' · 数值门限'+(p.gate_passed?'通过':'未通过（工作可用性由人工另行判断）'):'';
+ const img=$('plot');img.hidden=!p||p.plot_available===false;if(p&&p.plot_available!==false){const url='/plot?qubit='+encodeURIComponent(q)+'&attempt='+p.attempt+'&v='+p.version;if(img.getAttribute('src')!==url)img.src=url}else img.removeAttribute('src');}
+ $('qubit').onchange=()=>show($('qubit').value,true);$('experiment').onchange=()=>{choice=$('experiment').value;show(selected)};
+ $('latest-iq').onclick=()=>{choice=data.qubits.find(x=>x.qubit===selected)?.plots?.filter(x=>x.tool==='sq.iqraw').at(-1)?.attempt;show(selected)};
+ $('latest').onclick=()=>{choice=data.qubits.find(x=>x.qubit===selected)?.plots?.at(-1)?.attempt;show(selected)};
+ async function update(){try{data=await(await fetch('/status',{cache:'no-store'})).json();selected=selected||data.manual_qubit||data.active_qubit||data.active_qubits?.[0]||data.qubits[0]?.qubit;
+ const stamp=value=>value?.replace('T',' ').slice(0,19),history=data.batch_finished_at&&data.status!=='running'?' · 历史批次（该批次已结束）':'',times=(data.batch_started_at?' · 开始 '+stamp(data.batch_started_at):'')+(data.batch_finished_at?' · 结束 '+stamp(data.batch_finished_at):'');
+ $('summary').textContent=batchStatus(data.status)+history+times+' · 人工确认通过 '+data.qubits.filter(x=>x.acceptance_status==='human_passed').length+'/'+data.qubits.length+' · 基础流程已执行 '+data.workflow_executed_count+'/'+data.qubits.length+' · 等待模型恢复 '+data.waiting_model_count+parallelSummary()+' · 页面刷新 '+new Date().toLocaleTimeString();
+ renderSpeed();$('batch-records').textContent='查看'+data.qubits.length+'个比特的批次记录';options($('qubit'),data.qubits.map(x=>[x.qubit,x.qubit]),selected);$('rows').replaceChildren();for(const row of data.qubits){let tr=document.createElement('tr');for(const value of[row.qubit,rowStatus(row),row.tool||'待测',row.progress||'—',row.thread_id?(row.pid+'/'+row.thread_id):(row.pid||'—'),row.sampling_group_width??'—',row.last_saved_at?.split('T')[1]?.slice(0,12)||'—',row.decisions,routeLabel(row.route)]){let td=document.createElement('td');td.textContent=value;td.className=row.acceptance_status==='human_passed'?'running':row.status;tr.append(td)}let td=document.createElement('td'),b=document.createElement('button');b.textContent='查看';b.onclick=()=>show(row.qubit,true);td.append(b);tr.append(td);$('rows').append(tr)}show(selected)}catch(e){$('summary').textContent='读取失败：'+e.message}}
+ update();setInterval(update,5000);
+</script></html>
+

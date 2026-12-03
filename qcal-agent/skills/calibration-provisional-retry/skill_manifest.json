@@ -1,0 +1,33 @@
+{
+  "version": "qcal-stage-skills-v1",
+  "stages": {
+    "readout_search": "stages/readout-search/SKILL.md",
+    "bias_map": "stages/bias-map/SKILL.md",
+    "drive_search": "stages/drive-search/SKILL.md",
+    "iq_initial": "stages/iq-initial/SKILL.md",
+    "pi_calibration": "stages/pi-calibration/SKILL.md",
+    "pi_half_calibration": "stages/pi-half-calibration/SKILL.md",
+    "drive_refinement": "stages/drive-refinement/SKILL.md",
+    "readout_refinement": "stages/readout-refinement/SKILL.md",
+    "iq_validation": "stages/iq-validation/SKILL.md",
+    "relaxation": "stages/relaxation/SKILL.md",
+    "ramsey_coherence": "stages/ramsey-coherence/SKILL.md",
+    "echo_coherence": "stages/echo-coherence/SKILL.md"
+  },
+  "extensions": {
+    "powershift": "extensions/powershift/SKILL.md",
+    "spectrum2d": "extensions/spectrum2d/SKILL.md",
+    "opt_pipulse": "extensions/opt-pipulse/SKILL.md",
+    "timingxyz": "extensions/timingxyz/SKILL.md",
+    "pulse_shape": "extensions/pulse-shape/SKILL.md",
+    "t1_2d": "extensions/t1-2d/SKILL.md",
+    "xeb": "extensions/xeb/SKILL.md"
+  },
+  "recovery": {
+    "readout_branch": "recovery/readout-branch/SKILL.md",
+    "preparation": "recovery/preparation/SKILL.md"
+  },
+  "resources": [
+    "references/case-examples.md"
+  ]
+}
